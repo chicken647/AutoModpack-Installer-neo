@@ -183,14 +183,35 @@ public final class WrapperInstaller {
         String safeAction = validateAction(action);
         validateVersion(neoForgeVersion);
         File safeTarget = validateTarget(target.getPath());
-        int exitCode = OfficialInstallerLauncher.run(installer, safeAction, safeTarget, output);
+        Consumer<String> resultOutput = output == null ? line -> { } : output;
+        AtomicBoolean argumentsFileAccessDenied = new AtomicBoolean();
+        Consumer<String> installerOutput = output;
+        if (output != null) {
+            installerOutput = line -> {
+                if (isNeoForgeArgumentsAccessDenied(line)) {
+                    argumentsFileAccessDenied.set(true);
+                }
+                output.accept(line);
+            };
+        }
+        int exitCode = OfficialInstallerLauncher.run(installer, safeAction, safeTarget, installerOutput);
+        if (exitCode != 0 && argumentsFileAccessDenied.get() && output != null) {
+            output.accept("NeoForge could not replace win_args.txt in the destination. Close any running server "
+                    + "using this directory, check whether the file is read-only, and confirm your security software "
+                    + "allows the installer to modify it, then retry.\n");
+        }
         if (exitCode == 0 && installsGame(safeAction)) {
-            output.accept("NeoForge installation finished. Installing AutoModpack...\n");
+            resultOutput.accept("NeoForge installation finished. Installing AutoModpack...\n");
             Installation.installAutomodpackOrThrow(NeoForgeVersionApi.minecraftVersion(installer), "neoforge",
-                    safeTarget.toPath(), output);
-            output.accept("NeoForge and AutoModpack installation completed successfully.\n");
+                    safeTarget.toPath(), resultOutput);
+            resultOutput.accept("NeoForge and AutoModpack installation completed successfully.\n");
         }
         return exitCode;
+    }
+
+    static boolean isNeoForgeArgumentsAccessDenied(String installerOutputLine) {
+        return installerOutputLine != null && installerOutputLine.contains("AccessDeniedException")
+                && installerOutputLine.contains("win_args.txt");
     }
 
    	static boolean installsGame(String action) {

@@ -133,6 +133,14 @@ class WrapperInstallerTest {
     }
 
     @Test
+    void identifiesDeniedNeoForgeArgumentsFileForHelpfulError() {
+        assertTrue(WrapperInstaller.isNeoForgeArgumentsAccessDenied(
+                "java.nio.file.AccessDeniedException: C:\\servers\\libraries\\net\\neoforged\\neoforge\\21.1.268\\win_args.txt"));
+        assertFalse(WrapperInstaller.isNeoForgeArgumentsAccessDenied(
+                "java.nio.file.AccessDeniedException: C:\\servers\\libraries\\some-other-file.txt"));
+    }
+
+    @Test
     void skipsNeoForgeForExistingLauncherProfiles() {
         for (boolean launcherProfile : List.of(true, false)) {
             assertEquals(!launcherProfile, WrapperInstaller.shouldInstallNeoForge(launcherProfile));
