@@ -229,7 +229,7 @@ class WrapperInstallerTest {
                         ? new Color(65, 65, 65) : new Color(238, 238, 238);
 
                 assertEquals(background, panel.getBackground());
-                assertEquals(foreground, ((JLabel) panel.getComponent(0)).getForeground());
+                assertEquals(foreground, panel.getComponent(0).getForeground());
                 assertEquals(control, buttonsIn(panel).get(0).getBackground());
             }
         });

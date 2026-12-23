@@ -52,10 +52,6 @@ final class OfficialInstallerLauncher {
         return matcher.group();
     }
 
-    static int run(File installer, String action, File target) throws IOException, InterruptedException {
-        return run(installer, action, target, null);
-    }
-
     static int run(File installer, String action, File target, Consumer<String> output) throws IOException, InterruptedException {
         return run(installer, action, target,
                 resolveJavaExecutable(Path.of(System.getProperty("java.home")), JavaRuntimeManager.jabbaHome(),

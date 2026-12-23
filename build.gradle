@@ -1,5 +1,6 @@
 import java.util.jar.JarFile
 import proguard.gradle.ProGuardTask
+import org.gradle.api.publish.maven.MavenPublication
 
 buildscript {
     repositories {
@@ -39,9 +40,7 @@ base {
 gradleutils.setupSigning(signAllPublications: true)
 
 gradleutils.version {
-    branches {
-        suffixBranch()
-    }
+    versionSpec -> versionSpec.getBranches().suffixBranch()
 }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
@@ -224,19 +223,15 @@ tasks.register('testJar', Jar) {
 }
 
 publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            artifact sourcesJar
-            artifact shrinkJar
-            artifact jar
-            pom {
-                name = project.archivesBaseName
-                packaging = 'jar'
-                description = 'NeoForge Forge Installer'
-                pomUtils.githubRepo(it, 'LegacyInstaller')
-            }
-        }
-    }
+    def mavenJava = publications.create('mavenJava', MavenPublication)
+    mavenJava.artifact(sourcesJar)
+    mavenJava.artifact(shrinkJar)
+    mavenJava.artifact(jar)
+    def pom = mavenJava.pom
+    pom.name.set(project.archivesBaseName)
+    pom.packaging = 'jar'
+    pom.description.set('NeoForge Forge Installer')
+    pomUtils.githubRepo(pom, 'LegacyInstaller')
     repositories {
         maven gradleutils.publishingMaven
     }
