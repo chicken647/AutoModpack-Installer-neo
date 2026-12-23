@@ -205,8 +205,7 @@ final class AppUpdater {
 
     private static Path applicationRoot(Path javaHome) throws IOException {
         Path appRoot = javaHome.getParent();
-        if (isUnsupportedOperatingSystem() || appRoot == null || !Files.isRegularFile(appRoot.resolve(LAUNCHER))
-                || !Files.isDirectory(javaHome)) {
+        if (appRoot == null || !Files.isRegularFile(appRoot.resolve(LAUNCHER)) || !Files.isDirectory(javaHome)) {
             throw new IOException("Automatic updates are available only in the packaged Windows application.");
         }
         return appRoot;

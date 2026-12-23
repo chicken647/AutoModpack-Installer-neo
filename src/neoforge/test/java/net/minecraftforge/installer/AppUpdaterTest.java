@@ -10,8 +10,12 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class AppUpdaterTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void selectsTheMatchingPackageForEachDistribution() throws Exception {
         String metadata = release("1.2.0",
@@ -84,12 +88,22 @@ class AppUpdaterTest {
 
     @Test
     void detectsPortableAppImageMarker() throws Exception {
-        Path appRoot = Files.createTempDirectory("automodpack-portable");
+        Path appRoot = Files.createDirectory(temporaryDirectory.resolve("portable"));
         Path javaHome = Files.createDirectory(appRoot.resolve("runtime"));
         Files.createFile(appRoot.resolve("AutoModpackInstaller.exe"));
         Files.createFile(appRoot.resolve(".automodpack-portable"));
 
-        assertEquals(AppUpdater.Distribution.PORTABLE, AppUpdater.distribution(javaHome));
+        String originalOsName = System.getProperty("os.name");
+        try {
+            System.setProperty("os.name", "Linux");
+            assertEquals(AppUpdater.Distribution.PORTABLE, AppUpdater.distribution(javaHome));
+        } finally {
+            if (originalOsName == null) {
+                System.clearProperty("os.name");
+            } else {
+                System.setProperty("os.name", originalOsName);
+            }
+        }
     }
 
     private static String release(String version, String... assets) {
