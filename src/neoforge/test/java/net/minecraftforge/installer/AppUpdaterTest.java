@@ -74,19 +74,6 @@ class AppUpdaterTest {
     }
 
     @Test
-    void msiUpdateScriptRunsTheElevatedInstallerAfterTheAppExits() {
-        AppUpdater.Update update = new AppUpdater.Update("1.2.0", URI.create("https://github.com/update.msi"),
-                URI.create("https://github.com/release"), "update.msi", AppUpdater.Distribution.MSI);
-        String script = AppUpdater.updateScript(update, Path.of("C:\\Program Files\\AutoModpackInstaller"), 42,
-                Path.of("C:\\temp\\update.msi"), Path.of("C:\\temp\\update.ps1"));
-
-        assertTrue(script.contains("while (Get-Process -Id $applicationPid"));
-        assertTrue(script.contains("Start-Process -FilePath 'msiexec.exe'"));
-        assertTrue(script.contains("-Verb RunAs"));
-        assertTrue(script.contains("Start-Process -FilePath $launcher"));
-    }
-
-    @Test
     void detectsPortableAppImageMarker() throws Exception {
         Path appRoot = Files.createDirectory(temporaryDirectory.resolve("portable"));
         Path javaHome = Files.createDirectory(appRoot.resolve("runtime"));

@@ -15,6 +15,7 @@
 !/HEADER
 !/LICENSE
 !/README.md
+!/build-msi.bat
 !/settings.gradle
 !/checkstyle.xml
 !/.editorconfig

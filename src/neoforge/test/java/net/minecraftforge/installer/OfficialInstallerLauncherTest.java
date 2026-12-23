@@ -8,8 +8,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class OfficialInstallerLauncherTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void rejectsUntrustedVersionBeforeOpeningConnection() {
         assertThrows(IllegalArgumentException.class,
@@ -57,6 +61,18 @@ class OfficialInstallerLauncherTest {
                 () -> OfficialInstallerLauncher.resolveJavaExecutable(runtime, jabbaHome, ""));
 
         assertTrue(exception.getMessage().contains("on PATH"));
+    }
+
+    @Test
+    void usesInstallationTargetAsWorkingDirectory() throws Exception {
+        Path target = temporaryDirectory.resolve("server").resolve("nested");
+
+        ProcessBuilder builder = OfficialInstallerLauncher.createProcessBuilder(
+                temporaryDirectory.resolve("installer.jar").toFile(), "--installServer", target.toFile(),
+                temporaryDirectory.resolve("java.exe"));
+
+        assertEquals(target.toFile(), builder.directory());
+        assertTrue(Files.isDirectory(target));
     }
 
     private static Path createJava(Path directory) throws IOException {

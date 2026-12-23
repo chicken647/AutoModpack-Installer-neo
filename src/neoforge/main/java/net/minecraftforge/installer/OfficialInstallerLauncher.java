@@ -60,8 +60,7 @@ final class OfficialInstallerLauncher {
 
     static int run(File installer, String action, File target, Path java, Consumer<String> output)
             throws IOException, InterruptedException {
-        ProcessBuilder builder = new ProcessBuilder(java.toAbsolutePath().toString(), "-jar", installer.getAbsolutePath(),
-                action, target.getAbsolutePath());
+        ProcessBuilder builder = createProcessBuilder(installer, action, target, java);
         if (output == null) {
             builder.inheritIO();
         } else {
@@ -77,6 +76,13 @@ final class OfficialInstallerLauncher {
             }
         }
         return process.waitFor();
+    }
+
+    static ProcessBuilder createProcessBuilder(File installer, String action, File target, Path java)
+            throws IOException {
+        Files.createDirectories(target.toPath());
+        return new ProcessBuilder(java.toAbsolutePath().toString(), "-jar", installer.getAbsolutePath(),
+                action, target.getAbsolutePath()).directory(target);
     }
 
     static Path resolveJavaExecutable(Path javaHome, Path jabbaHome, String pathValue) throws IOException {
