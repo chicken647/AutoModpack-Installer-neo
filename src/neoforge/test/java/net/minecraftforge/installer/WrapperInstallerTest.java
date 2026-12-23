@@ -126,12 +126,6 @@ class WrapperInstallerTest {
     }
 
     @Test
-    void mapsNeoForgeVersionToMinecraftVersion() {
-        assertEquals("1.21.1", WrapperInstaller.minecraftVersion("1.21.1-2.0.0"));
-        assertEquals("26.3", WrapperInstaller.minecraftVersion("26.3.0.95"));
-    }
-
-    @Test
     void installsAutomodpackOnlyForGameInstallations() {
         assertTrue(WrapperInstaller.installsGame("--installClient"));
         assertTrue(WrapperInstaller.installsGame("--installServer"));
@@ -140,8 +134,9 @@ class WrapperInstallerTest {
 
     @Test
     void skipsNeoForgeForExistingLauncherProfiles() {
-        assertFalse(WrapperInstaller.shouldInstallNeoForge(true));
-        assertTrue(WrapperInstaller.shouldInstallNeoForge(false));
+        for (boolean launcherProfile : List.of(true, false)) {
+            assertEquals(!launcherProfile, WrapperInstaller.shouldInstallNeoForge(launcherProfile));
+        }
     }
 
     @Test
@@ -153,7 +148,7 @@ class WrapperInstallerTest {
             assertEquals("There is no minecraft installation at: " + target,
                     WrapperInstaller.clientInstallPreflightError(target));
         } finally {
-            parent.delete();
+            java.nio.file.Files.deleteIfExists(parent.toPath());
         }
     }
 
@@ -166,7 +161,7 @@ class WrapperInstallerTest {
                     + "\", you need to run the launcher first!",
                     WrapperInstaller.clientInstallPreflightError(target));
         } finally {
-            target.delete();
+            java.nio.file.Files.deleteIfExists(target.toPath());
         }
     }
 
@@ -190,6 +185,8 @@ class WrapperInstallerTest {
         SwingUtilities.invokeAndWait(() -> {
             JMenuItem aboutItem = WrapperInstaller.createMenuBar(null).getMenu(2).getItem(0);
             assertEquals("About", aboutItem.getText());
+            assertEquals("Check for updates",
+                    WrapperInstaller.createMenuBar(null).getMenu(2).getItem(1).getText());
             JPanel panel = WrapperInstaller.createAboutPanel(openedLinks::add, errors::add);
             assertEquals("Version: " + WrapperInstaller.applicationVersion(),
                     ((JLabel) panel.getComponent(1)).getText());

@@ -36,6 +36,7 @@ public final class WrapperInstaller {
     private static final Theme DEFAULT_THEME = Theme.DARK;
     private static final String THEME_PROPERTY = "WrapperInstaller.theme";
     private static final String DOWNLOAD_PAGE = "https://github.com/chicken647/AutoModpack-Installer-neo/releases";
+    private static final AtomicBoolean UPDATE_CHECK_RUNNING = new AtomicBoolean();
     private static final List<AboutLink> ABOUT_LINKS = List.of(
             new AboutLink("Download page", DOWNLOAD_PAGE),
             new AboutLink("LegacyInstaller", "https://github.com/neoforged/LegacyInstaller"),
@@ -180,12 +181,12 @@ public final class WrapperInstaller {
 
     private static int runInstallation(File installer, String action, String neoForgeVersion, File target, Consumer<String> output) throws java.io.IOException, InterruptedException {
         String safeAction = validateAction(action);
-        String safeVersion = validateVersion(neoForgeVersion);
+        validateVersion(neoForgeVersion);
         File safeTarget = validateTarget(target.getPath());
         int exitCode = OfficialInstallerLauncher.run(installer, safeAction, safeTarget, output);
         if (exitCode == 0 && installsGame(safeAction)) {
             output.accept("NeoForge installation finished. Installing AutoModpack...\n");
-            Installation.installAutomodpackOrThrow(minecraftVersion(safeVersion), "neoforge",
+            Installation.installAutomodpackOrThrow(NeoForgeVersionApi.minecraftVersion(installer), "neoforge",
                     safeTarget.toPath(), output);
             output.accept("NeoForge and AutoModpack installation completed successfully.\n");
         }
@@ -215,17 +216,6 @@ public final class WrapperInstaller {
 
     static boolean shouldInstallNeoForge(boolean launcherProfile) {
         return !launcherProfile;
-    }
-
-    static String minecraftVersion(String neoForgeVersion) {
-        String safeVersion = validateVersion(neoForgeVersion);
-        int separator = safeVersion.indexOf('-');
-        String minecraftVersion = separator >= 0 ? safeVersion.substring(0, separator) : safeVersion;
-        String[] parts = minecraftVersion.split("\\.");
-        if (separator >= 0 || parts.length <= 2) {
-            return minecraftVersion;
-        }
-        return parts[0] + "." + parts[1];
     }
 
 	public static void addComponentsToPane(Container pane) {
@@ -258,6 +248,7 @@ public final class WrapperInstaller {
 		frame.setMinimumSize(new Dimension(640, 460));
 		frame.setLocationRelativeTo(null);
 		frame.setVisible(true);
+		checkForUpdates(frame, false);
 	}
 
 	static JMenuBar createMenuBar(JFrame frame) {
@@ -287,6 +278,9 @@ public final class WrapperInstaller {
 		JMenuItem about = new JMenuItem("About");
 		about.addActionListener(event -> showAboutDialog(frame));
 		helpMenu.add(about);
+		JMenuItem checkForUpdates = new JMenuItem("Check for updates");
+		checkForUpdates.addActionListener(event -> checkForUpdates(frame, true));
+		helpMenu.add(checkForUpdates);
 
 		menuBar.add(fileMenu);
 		menuBar.add(settingsMenu);
@@ -351,6 +345,75 @@ public final class WrapperInstaller {
 				message, "Unable to open link", JOptionPane.ERROR_MESSAGE));
 		applyComponentTheme(panel, currentTheme(frame));
 		JOptionPane.showMessageDialog(frame, panel, "About AutoModpack Installer", JOptionPane.INFORMATION_MESSAGE);
+	}
+
+	private static void checkForUpdates(JFrame frame, boolean showUpToDate) {
+		if (!UPDATE_CHECK_RUNNING.compareAndSet(false, true)) {
+			return;
+		}
+		new SwingWorker<java.util.Optional<AppUpdater.Update>, Void>() {
+			@Override
+			protected java.util.Optional<AppUpdater.Update> doInBackground() throws Exception {
+				return AppUpdater.checkForUpdate(applicationVersion());
+			}
+
+			@Override
+			protected void done() {
+				UPDATE_CHECK_RUNNING.set(false);
+				if (!frame.isDisplayable()) {
+					return;
+				}
+				try {
+					java.util.Optional<AppUpdater.Update> update = get();
+					if (update.isPresent()) {
+						promptToInstallUpdate(frame, update.get());
+					} else if (showUpToDate) {
+						JOptionPane.showMessageDialog(frame, "You are already running the latest version.",
+								"No updates available", JOptionPane.INFORMATION_MESSAGE);
+					}
+				} catch (Exception exception) {
+					if (showUpToDate) {
+						String message = exception.getCause() == null ? exception.getMessage()
+								: exception.getCause().getMessage();
+						JOptionPane.showMessageDialog(frame, "Could not check for updates: " + message,
+								"Update check failed", JOptionPane.ERROR_MESSAGE);
+					}
+				}
+			}
+		}.execute();
+	}
+
+	private static void promptToInstallUpdate(JFrame frame, AppUpdater.Update update) {
+		int choice = JOptionPane.showConfirmDialog(frame,
+				"Version " + update.version() + " is available. Update and restart the app now?",
+				"Update available", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+		if (choice != JOptionPane.YES_OPTION) {
+			return;
+		}
+		new SwingWorker<Void, Void>() {
+			@Override
+			protected Void doInBackground() throws Exception {
+				AppUpdater.downloadAndLaunch(update, AppUpdater.applicationRoot(), ProcessHandle.current().pid());
+				return null;
+			}
+
+			@Override
+			protected void done() {
+				try {
+					get();
+					JOptionPane.showMessageDialog(frame,
+							"The update is ready. The app will close and restart when installation is complete.",
+							"Installing update", JOptionPane.INFORMATION_MESSAGE);
+					frame.dispose();
+					System.exit(0);
+				} catch (Exception exception) {
+					String message = exception.getCause() == null ? exception.getMessage()
+							: exception.getCause().getMessage();
+					JOptionPane.showMessageDialog(frame, "Could not start the update: " + message,
+							"Update failed", JOptionPane.ERROR_MESSAGE);
+				}
+			}
+		}.execute();
 	}
 
 	private static Theme currentTheme(JFrame frame) {
@@ -705,7 +768,7 @@ public final class WrapperInstaller {
 		if (component instanceof StatusBox statusBox) {
 			statusBox.applyTheme(theme);
 			return;
-		} else if (component instanceof JMenuBar || component instanceof JMenu || component instanceof JMenuItem
+		} else if (component instanceof JMenuBar || component instanceof JMenuItem
 				|| component instanceof JPopupMenu) {
 			component.setBackground(background);
 			component.setForeground(foreground);
@@ -793,11 +856,10 @@ public final class WrapperInstaller {
 		}
 		Color initial = current;
 		long started = System.currentTimeMillis();
-		Color initialColor = initial;
 		Timer timer = new Timer(HOVER_ANIMATION_INTERVAL, event -> {
 			float progress = Math.min(1f,
 					(System.currentTimeMillis() - started) / (float) HOVER_ANIMATION_DURATION);
-			component.setBackground(interpolateColor(initialColor, target, progress));
+			component.setBackground(interpolateColor(initial, target, progress));
 			component.repaint();
 			if (progress >= 1f) {
 				((Timer) event.getSource()).stop();

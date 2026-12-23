@@ -57,7 +57,9 @@ final class OfficialInstallerLauncher {
     }
 
     static int run(File installer, String action, File target, Consumer<String> output) throws IOException, InterruptedException {
-        return run(installer, action, target, Path.of(javaExecutable()), output);
+        return run(installer, action, target,
+                resolveJavaExecutable(Path.of(System.getProperty("java.home")), JavaRuntimeManager.jabbaHome(),
+                        System.getenv("PATH")), output);
     }
 
     static int run(File installer, String action, File target, Path java, Consumer<String> output)
@@ -81,8 +83,32 @@ final class OfficialInstallerLauncher {
         return process.waitFor();
     }
 
-    private static String javaExecutable() {
+    static Path resolveJavaExecutable(Path javaHome, Path jabbaHome, String pathValue) throws IOException {
         String executable = System.getProperty("os.name", "").toLowerCase().contains("win") ? "java.exe" : "java";
-        return new File(System.getProperty("java.home"), "bin" + File.separator + executable).getAbsolutePath();
+        Path bundledJava = javaHome.resolve("bin").resolve(executable);
+        if (Files.isRegularFile(bundledJava)) {
+            return bundledJava.toAbsolutePath().normalize();
+        }
+
+        Path jabbaJava = JavaRuntimeManager.findInstalledJava(jabbaHome.resolve("jdk"),
+                JavaRuntimeManager.jabbaVersion(JavaRuntimeManager.recommendedMajor()));
+        if (jabbaJava != null) {
+            return jabbaJava;
+        }
+
+        if (pathValue != null) {
+            for (String directory : pathValue.split(Pattern.quote(File.pathSeparator))) {
+                if (directory.isBlank()) {
+                    continue;
+                }
+                Path pathJava = Path.of(directory).resolve(executable);
+                if (Files.isRegularFile(pathJava)) {
+                    return pathJava.toAbsolutePath().normalize();
+                }
+            }
+        }
+
+        throw new IOException("Java executable was not found in the bundled runtime at " + bundledJava
+                + " or on PATH. Repair the installer or install Java and add it to PATH.");
     }
 }

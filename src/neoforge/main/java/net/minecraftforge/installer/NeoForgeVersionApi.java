@@ -1,5 +1,9 @@
 package net.minecraftforge.installer;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -10,6 +14,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 final class NeoForgeVersionApi {
     private static final String METADATA_URL = "https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml";
@@ -53,11 +59,7 @@ final class NeoForgeVersionApi {
     }
 
     private static List<String> versionParts(String version) {
-        List<String> parts = new ArrayList<>();
-        for (String part : version.split("[.-]")) {
-            parts.add(part);
-        }
-        return parts;
+        return List.of(version.split("[.-]"));
     }
 
     private static int compareVersionParts(List<String> left, List<String> right) {
@@ -94,6 +96,29 @@ final class NeoForgeVersionApi {
             throw new IllegalArgumentException("Invalid NeoForge version");
         }
         return String.format(INSTALLER_URL, version, version);
+    }
+
+    static String minecraftVersion(File installer) throws IOException {
+        try (ZipFile zip = new ZipFile(installer)) {
+            ZipEntry profileEntry = zip.getEntry("install_profile.json");
+            if (profileEntry == null) {
+                throw new IOException("NeoForge installer is missing install_profile.json");
+            }
+            try (InputStreamReader reader = new InputStreamReader(zip.getInputStream(profileEntry), StandardCharsets.UTF_8)) {
+                JsonObject profile;
+                try {
+                    profile = JsonParser.parseReader(reader).getAsJsonObject();
+                } catch (JsonParseException | IllegalStateException exception) {
+                    throw new IOException("NeoForge installer has an invalid install_profile.json", exception);
+                }
+                if (!profile.has("minecraft") || !profile.get("minecraft").isJsonPrimitive()
+                        || !profile.getAsJsonPrimitive("minecraft").isString()
+                        || profile.get("minecraft").getAsString().isBlank()) {
+                    throw new IOException("NeoForge installer profile is missing the Minecraft version");
+                }
+                return profile.get("minecraft").getAsString();
+            }
+        }
     }
 
     private static String readAll(InputStreamReader reader) throws IOException {

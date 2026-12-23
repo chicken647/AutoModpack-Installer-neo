@@ -186,6 +186,7 @@ jobs:
             Move-Item $generatedMsi $releaseMsi -Force
           }
 
+          New-Item -ItemType File -Force -Path (Join-Path $appImage ".automodpack-portable") | Out-Null
           $archive = Join-Path $outputDirectory "AutoModpackInstaller-$version-windows-x64.zip"
           Compress-Archive -Path "$appImage\*" -DestinationPath $archive -Force
 

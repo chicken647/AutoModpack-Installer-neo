@@ -1,3 +1,4 @@
+import java.util.jar.JarFile
 import proguard.gradle.ProGuardTask
 
 buildscript {
@@ -53,6 +54,7 @@ sourceSets {
             ])
             include 'net/minecraftforge/installer/WrapperInstaller.java'
             include 'net/minecraftforge/installer/OfficialInstallerLauncher.java'
+            include 'net/minecraftforge/installer/AppUpdater.java'
             include 'net/minecraftforge/installer/JavaRuntimeManager.java'
             include 'net/minecraftforge/installer/LauncherProfileLocator.java'
             include 'net/minecraftforge/installer/NeoForgeVersionApi.java'
@@ -72,6 +74,7 @@ sourceSets {
             ])
             include 'net/minecraftforge/installer/NeoForgeVersionApiTest.java'
             include 'net/minecraftforge/installer/OfficialInstallerLauncherTest.java'
+            include 'net/minecraftforge/installer/AppUpdaterTest.java'
             include 'net/minecraftforge/installer/LauncherProfileLocatorTest.java'
             include 'net/minecraftforge/installer/WrapperInstallerTest.java'
             include 'net/minecraftforge/installer/JavaRuntimeManagerTest.java'
@@ -147,9 +150,10 @@ shadowJar {
 tasks.register('verifyFatJarContents') {
     dependsOn shadowJar
     doLast {
-        def fatJar = new java.util.jar.JarFile(shadowJar.archiveFile.get().asFile)
+        def fatJar = new JarFile(shadowJar.archiveFile.get().asFile)
         try {
             assert fatJar.getEntry('net/minecraftforge/installer/WrapperInstaller.class') != null
+            assert fatJar.getEntry('net/minecraftforge/installer/AppUpdater.class') != null
             assert fatJar.getEntry('install_profile.json') == null
             assert fatJar.manifest.mainAttributes.getValue('Main-Class') == MAIN_CLASS
             assert fatJar.manifest.getAttributes('net/minecraftforge/installer/')
@@ -164,7 +168,7 @@ tasks.register('pgShrinkJar', ProGuardTask) {
     dependsOn shadowJar
     ext {
         inputJar = shadowJar.archiveFile.get().asFile
-        outDir = file("${buildDir}/proguard")
+        outDir = layout.buildDirectory.dir('proguard').get().asFile
         obfuscatedJar = "${outDir}/${jar.archiveBaseName.get()}.jar"
         config = 'proguard.pro'
     }

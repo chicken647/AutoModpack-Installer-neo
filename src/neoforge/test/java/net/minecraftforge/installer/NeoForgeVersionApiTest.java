@@ -4,10 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class NeoForgeVersionApiTest {
+    @TempDir
+    Path temporaryDirectory;
+
     @Test
     void parsesAndSortsVersions() {
         List<String> versions = NeoForgeVersionApi.parseVersions(
@@ -42,5 +51,42 @@ class NeoForgeVersionApiTest {
     void rejectsVersionThatCouldEscapeInstallerPath() {
         assertThrows(IllegalArgumentException.class,
                 () -> NeoForgeVersionApi.installerUrl("1.21.1/../../malicious"));
+    }
+
+    @Test
+    void readsMinecraftVersionFromInstallerProfile() throws Exception {
+        Path installer = createInstaller("install_profile.json", "{\"minecraft\":\"1.21.1\"}");
+
+        assertEquals("1.21.1", NeoForgeVersionApi.minecraftVersion(installer.toFile()));
+    }
+
+    @Test
+    void rejectsInstallerWithoutMinecraftVersionMetadata() throws Exception {
+        Path installer = createInstaller("install_profile.json", "{\"profile\":\"NeoForge\"}");
+
+        IOException exception = assertThrows(IOException.class,
+                () -> NeoForgeVersionApi.minecraftVersion(installer.toFile()));
+
+        assertTrue(exception.getMessage().contains("Minecraft version"));
+    }
+
+    @Test
+    void rejectsInstallerWithoutProfile() throws Exception {
+        Path installer = createInstaller("version.json", "{}");
+
+        IOException exception = assertThrows(IOException.class,
+                () -> NeoForgeVersionApi.minecraftVersion(installer.toFile()));
+
+        assertTrue(exception.getMessage().contains("install_profile.json"));
+    }
+
+    private Path createInstaller(String entryName, String contents) throws Exception {
+        Path installer = temporaryDirectory.resolve("installer.jar");
+        try (ZipOutputStream output = new ZipOutputStream(java.nio.file.Files.newOutputStream(installer))) {
+            output.putNextEntry(new ZipEntry(entryName));
+            output.write(contents.getBytes(StandardCharsets.UTF_8));
+            output.closeEntry();
+        }
+        return installer;
     }
 }
