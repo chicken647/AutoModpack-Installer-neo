@@ -171,11 +171,35 @@ final class JavaRuntimeManager {
 
     private static void addToUserPath(Path bin, Consumer<String> output) throws IOException {
         if (isWindows()) {
-            run(List.of("setx", "PATH", System.getenv().getOrDefault("PATH", "") + ";" + bin), output);
+            run(userPathUpdateCommand(bin), output);
             output.accept("Added Jabba Java to the user PATH. Restart applications to use the updated PATH.");
         } else {
             output.accept("Jabba manages this Java installation and can add it to PATH in your shell profile.");
         }
+    }
+
+    static List<String> userPathUpdateCommand(Path bin) {
+        return List.of("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                userPathUpdateScript(bin));
+    }
+
+    static String userPathUpdateScript(Path bin) {
+        String normalizedBin = bin.toAbsolutePath().normalize().toString();
+        return "$key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); "
+                + "try { "
+                + "$userPath = [string]$key.GetValue('Path', '', "
+                + "[Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames); "
+                + "$bin = '" + powershellQuote(normalizedBin) + "'; "
+                + "$entries = @($userPath -split ';' | ForEach-Object { $_.Trim().TrimEnd([char]92) }); "
+                + "if (-not ($entries | Where-Object { $_ -ieq $bin.TrimEnd([char]92) })) { "
+                + "$newPath = if ([string]::IsNullOrEmpty($userPath)) { $bin } "
+                + "elseif ($userPath.EndsWith(';')) { $userPath + $bin } "
+                + "else { $userPath + ';' + $bin }; "
+                + "$kind = if ($key.GetValueNames() -contains 'Path') { $key.GetValueKind('Path') } "
+                + "else { [Microsoft.Win32.RegistryValueKind]::ExpandString }; "
+                + "$key.SetValue('Path', $newPath, $kind) "
+                + "} "
+                + "} finally { $key.Dispose() }";
     }
 
     private static ProcessResult run(List<String> command, Consumer<String> output) throws IOException {

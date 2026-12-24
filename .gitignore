@@ -15,8 +15,8 @@
 !/HEADER
 !/LICENSE
 !/README.md
-!/build-msi.bat
 !/settings.gradle
 !/checkstyle.xml
 !/.editorconfig
 !/proguard.pro
+/build-msi.bat
