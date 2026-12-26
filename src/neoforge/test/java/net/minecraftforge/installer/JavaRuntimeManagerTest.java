@@ -1,10 +1,12 @@
 package net.minecraftforge.installer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class JavaRuntimeManagerTest {
@@ -45,6 +47,19 @@ class JavaRuntimeManagerTest {
         assertTrue(script.contains("-Verb RunAs"));
         assertTrue(script.contains("-Wait"));
         assertTrue(script.contains("microsoft@25"));
+    }
+
+    @Test
+    void updatesOnlyTheUserPathWithoutSetx() {
+        List<String> command = JavaRuntimeManager.userPathUpdateCommand(
+                Path.of("C:\\Users\\user\\.jabba\\jdk\\microsoft@25.0.3\\bin"));
+        String script = command.get(command.size() - 1);
+
+        assertEquals("powershell.exe", command.get(0));
+        assertTrue(script.contains("Registry]::CurrentUser.CreateSubKey('Environment')"));
+        assertTrue(script.contains("DoNotExpandEnvironmentNames"));
+        assertTrue(script.contains("SetValue('Path', $newPath, $kind)"));
+        assertFalse(command.contains("setx"));
     }
 
     @Test

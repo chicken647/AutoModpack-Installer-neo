@@ -20,3 +20,4 @@
 !/checkstyle.xml
 !/.editorconfig
 !/proguard.pro
+/build-msi.bat
